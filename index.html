@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Using Local AI Models with Claude Code</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161d;
+    --surface2: #1a1e28;
+    --border: #252a38;
+    --accent: #f97316;
+    --accent2: #fb923c;
+    --accent-dim: rgba(249,115,22,0.12);
+    --accent-glow: rgba(249,115,22,0.25);
+    --text: #e8eaf0;
+    --text-muted: #7a8099;
+    --text-dim: #4a5068;
+    --green: #22c55e;
+    --green-dim: rgba(34,197,94,0.12);
+    --red: #ef4444;
+    --red-dim: rgba(239,68,68,0.12);
+    --yellow: #eab308;
+    --yellow-dim: rgba(234,179,8,0.12);
+    --blue: #3b82f6;
+    --blue-dim: rgba(59,130,246,0.12);
+    --radius: 10px;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Sora', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.7;
+    padding: 0 0 80px;
+  }
+
+  /* HEADER */
+  header {
+    background: linear-gradient(135deg, #0d0f14 0%, #131820 60%, #1a1228 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 48px 24px 40px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    top: -60px; left: 50%;
+    transform: translateX(-50%);
+    width: 500px; height: 200px;
+    background: radial-gradient(ellipse, rgba(249,115,22,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: var(--accent-dim);
+    border: 1px solid rgba(249,115,22,0.3);
+    border-radius: 4px;
+    padding: 4px 12px;
+    margin-bottom: 20px;
+  }
+  header h1 {
+    font-size: clamp(24px, 5vw, 40px);
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--text);
+    margin-bottom: 12px;
+  }
+  header h1 span { color: var(--accent); }
+  header p {
+    color: var(--text-muted);
+    font-size: 15px;
+    max-width: 520px;
+    margin: 0 auto;
+    font-weight: 300;
+  }
+
+  /* LAYOUT */
+  .container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+
+  /* TOC */
+  .toc {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 24px 28px;
+    margin: 32px 0 24px;
+  }
+  .toc-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 14px;
+  }
+  .toc ol {
+    list-style: none;
+    counter-reset: toc;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .toc ol li { counter-increment: toc; }
+  .toc ol li a {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: color 0.2s;
+  }
+  .toc ol li a::before {
+    content: counter(toc, decimal-leading-zero);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 700;
+    min-width: 24px;
+  }
+  .toc ol li a:hover { color: var(--text); }
+
+  /* SECTION LABEL */
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin: 36px 0 12px;
+    padding-left: 4px;
+  }
+
+  /* ACCORDION */
+  .accordion { display: flex; flex-direction: column; gap: 8px; }
+
+  .acc-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: border-color 0.25s;
+  }
+  .acc-item.open { border-color: rgba(249,115,22,0.4); }
+
+  .acc-trigger {
+    width: 100%;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 18px 22px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-align: left;
+    transition: background 0.2s;
+  }
+  .acc-trigger:hover { background: var(--surface2); }
+
+  .acc-num {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-dim);
+    border: 1px solid rgba(249,115,22,0.25);
+    border-radius: 5px;
+    padding: 2px 8px;
+    min-width: 36px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .acc-icon {
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+
+  .acc-title-wrap { flex: 1; }
+  .acc-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    display: block;
+    line-height: 1.3;
+  }
+  .acc-subtitle {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    font-weight: 300;
+  }
+
+  .acc-chevron {
+    color: var(--text-dim);
+    font-size: 18px;
+    transition: transform 0.3s ease, color 0.2s;
+    flex-shrink: 0;
+  }
+  .acc-item.open .acc-chevron {
+    transform: rotate(180deg);
+    color: var(--accent);
+  }
+
+  .acc-body {
+    display: none;
+    padding: 0 22px 22px;
+    border-top: 1px solid var(--border);
+  }
+  .acc-item.open .acc-body { display: block; }
+
+  .acc-body-inner { padding-top: 18px; }
+
+  /* CALLOUT BOXES */
+  .callout {
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin: 14px 0;
+    display: flex;
+    gap: 12px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .callout-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .callout.tip { background: var(--green-dim); border: 1px solid rgba(34,197,94,0.2); color: #86efac; }
+  .callout.warn { background: var(--yellow-dim); border: 1px solid rgba(234,179,8,0.2); color: #fde047; }
+  .callout.info { background: var(--blue-dim); border: 1px solid rgba(59,130,246,0.2); color: #93c5fd; }
+  .callout.error { background: var(--red-dim); border: 1px solid rgba(239,68,68,0.2); color: #fca5a5; }
+
+  /* CODE BLOCKS */
+  .code-block {
+    background: #0a0c10;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin: 12px 0;
+    overflow: hidden;
+  }
+  .code-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 14px;
+    background: #111318;
+    border-bottom: 1px solid var(--border);
+  }
+  .code-lang {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .copy-btn {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 3px 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .copy-btn:hover { color: var(--text); border-color: var(--text-dim); }
+  .copy-btn.copied { color: var(--green); border-color: var(--green); }
+  code, pre {
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  pre {
+    padding: 16px;
+    overflow-x: auto;
+    color: #c9d1e0;
+  }
+  pre .comment { color: #4a5270; }
+  pre .kw { color: #f97316; }
+  pre .str { color: #86efac; }
+  pre .var { color: #93c5fd; }
+  pre .cmd { color: #e2e8f0; }
+
+  /* INLINE CODE */
+  .inline-code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 7px;
+    color: var(--accent2);
+  }
+
+  /* BULLET LISTS */
+  .bullet-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 10px 0;
+  }
+  .bullet-list li {
+    display: flex;
+    gap: 10px;
+    font-size: 14px;
+    color: var(--text);
+    align-items: flex-start;
+    line-height: 1.6;
+  }
+  .bullet-list li::before {
+    content: '▸';
+    color: var(--accent);
+    font-size: 11px;
+    flex-shrink: 0;
+    margin-top: 4px;
+  }
+  .bullet-list li span { color: var(--text-muted); }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; margin: 14px 0; border-radius: 8px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead tr { background: var(--surface2); }
+  th {
+    padding: 10px 14px;
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--accent);
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+    vertical-align: top;
+  }
+  td:first-child { font-family: var(--mono); font-size: 12px; color: var(--text); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  /* STATUS PILLS */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 20px;
+    padding: 2px 10px;
+  }
+  .pill.ok { background: var(--green-dim); color: var(--green); border: 1px solid rgba(34,197,94,0.2); }
+  .pill.no { background: var(--red-dim); color: var(--red); border: 1px solid rgba(239,68,68,0.2); }
+
+  /* STEP INDICATOR */
+  .steps { display: flex; flex-direction: column; gap: 16px; margin: 12px 0; }
+  .step {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .step-num {
+    width: 28px;
+    height: 28px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(249,115,22,0.35);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .step-content { flex: 1; }
+  .step-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .step-desc { font-size: 13px; color: var(--text-muted); }
+
+  /* DIVIDER */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 6px 0; }
+
+  /* FOOTER */
+  footer {
+    text-align: center;
+    padding: 32px 20px 0;
+    color: var(--text-dim);
+    font-size: 12px;
+    font-family: var(--mono);
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge">📖 Setup Manual</div>
+  <h1>Using Local AI Models<br>with <span>Claude Code</span></h1>
+  <p>A complete guide to running Qwen and other Ollama models locally — free, private, and offline.</p>
+</header>
+
+<div class="container">
+
+  <!-- TABLE OF CONTENTS -->
+  <div class="toc">
+    <div class="toc-title">📋 Contents</div>
+    <ol>
+      <li><a href="#s1">Prerequisites & What You Need</a></li>
+      <li><a href="#s2">Verify Ollama is Running</a></li>
+      <li><a href="#s3">Set Environment Variables (Temporary)</a></li>
+      <li><a href="#s4">Set Environment Variables (Permanent)</a></li>
+      <li><a href="#s5">Launch Claude Code with a Local Model</a></li>
+      <li><a href="#s6">Troubleshooting Common Errors</a></li>
+      <li><a href="#s7">Model Recommendations & Limitations</a></li>
+      <li><a href="#s8">Switch Back to Anthropic Cloud</a></li>
+      <li><a href="#s9">Fix: claude.exe "Not a Valid Application" Error</a></li>
+      <li><a href="#s10">Fix: "claude" Not Recognized After Install (PATH Issue)</a></li>
+      <li><a href="#s11">Fix: Auth Conflict Warning (Token + API Key Both Set)</a></li>
+      <li><a href="#s12">You're In! How to Chat & Write Code</a></li>
+      <li><a href="#s13">Tips, Prompts & Best Practices for Local Models</a></li>
+    </ol>
+  </div>
+
+  <!-- SECTION 1 -->
+  <div class="section-label" id="s1">Getting Started</div>
+  <div class="accordion">
+
+    <div class="acc-item open">
+      <button class="acc-trigger" onclick="toggle(this)">
+        <span class="acc-num">01</span>
+        <span class="acc-icon">🧰</span>
+        <span class="acc-title-wrap">
+          <span class="acc-title">Prerequisites & What You Need</span>
+          <span class="acc-subtitle">Check this before doing anything else</span>
+        </span>
+        <span class="acc-chevron">⌄</span>
+      </button>
+      <div class="acc-body">
+        <div class="acc-body-inner">
+          <ul class="bullet-list">
+            <li><strong>Ollama installed</strong> — <span>the local model runner (ollama.com)</span></li>
+            <li><strong>Claude Code installed</strong> — <span>shown as v2.1.150 in your terminal</span></li>
+            <li><strong>Models downloaded</strong> — <span>you already have: qwen2.5-coder, qwen3, qwen3-coder</span></li>
+            <li><strong>RAM requirement</strong> — <span>at least 8–16 GB RAM for 7B models; 32 GB+ recommended for 14B+</span></li>
+            <li><strong>Windows PowerShell</strong> — <span>used for all commands in this guide</span></li>
+          </ul>
+          <div class="callout tip">
+            <span class="callout-icon">✅</span>
+            <span>You already have all three components ready. This guide focuses on <strong>connecting them together correctly</strong>.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 2 -->
+    <div class="acc-item" id="s2">
+      <button class="acc-trigger" onclick="toggle(this)">
+        <span class="acc-num">02</span>
+        <span class="acc-icon">🟢</span>
+        <span class="acc-title-wrap">
+          <span class="acc-title">Verify Ollama is Running</span>
+          <span class="acc-subtitle">No need to start it — it's likely already active</span>
+        </span>
+        <span class="acc-chevron">⌄</span>
+      </button>
+      <div class="acc-body">
+        <div class="acc-body-inner">
+          <div class="callout info">
+            <span class="callout-icon">ℹ️</span>
+            <span>If you see <strong>"bind: Only one usage of each socket address"</strong> when running <code class="inline-code">ollama serve</code> — that's <strong>not an error</strong>. It means Ollama is already running in the background.</span>
+          </div>
+
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">1</div>
+              <div class="step-content">
+                <div class="step-title">Open your browser</div>
+                <div class="step-desc">Navigate to this URL to confirm Ollama is active:</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">Browser URL</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre><span class="cmd">http://localhost:11434</span></pre>
+          </div>
+
+          <div class="callout tip">
+            <span class="callout-icon">✅</span>
+            <span>You should see the message: <strong>"Ollama is running"</strong> — if so, proceed to the next step.</span>
+          </div>
+
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">2</div>
+              <div class="step-content">
+                <div class="step-title">Verify your models are available</div>
+                <div class="step-desc">Run this in PowerShell to list downloaded models:</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre><span class="cmd">ollama list</span></pre>
+          </div>
+
+          <p style="font-size:13px; color: var(--text-muted); margin-top:10px;">You should see <span class="inline-code">qwen2.5-coder</span>, <span class="inline-code">qwen3</span>, and <span class="inline-code">qwen3-coder</span> listed.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 3 -->
+    <div class="acc-item" id="s3">
+      <button class="acc-trigger" onclick="toggle(this)">
+        <span class="acc-num">03</span>
+        <span class="acc-icon">⚡</span>
+        <span class="acc-title-wrap">
+          <span class="acc-title">Set Environment Variables (Temporary)</span>
+          <span class="acc-subtitle">Quick one-session method — resets when PowerShell closes</span>
+        </span>
+        <span class="acc-chevron">⌄</span>
+      </button>
+      <div class="acc-body">
+        <div class="acc-body-inner">
+          <p style="font-size:14px; color:var(--text-muted); margin-bottom:14px;">Use this to quickly test if everything works before making changes permanent.</p>
+
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell — All-in-one launch command</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre><span class="var">$env:ANTHROPIC_AUTH_TOKEN</span>=<span class="str">"ollama"</span>; <span class="var">$env:ANTHROPIC_API_KEY</span>=<span class="str">"ollama"</span>; <span class="var">$env:ANTHROPIC_BASE_URL</span>=<span class="str">"http://localhost:11434"</span>; claude --model qwen3-coder</pre>
+          </div>
+
+          <div class="callout warn">
+            <span class="callout-icon">⚠️</span>
+            <span>If you get a <strong>"credit balance too low"</strong> error, try adding <code class="inline-code">/v1</code> to the URL:</span>
+          </div>
+
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell — With /v1 suffix</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre><span class="var">$env:ANTHROPIC_AUTH_TOKEN</span>=<span class="str">"ollama"</span>; <span class="var">$env:ANTHROPIC_API_KEY</span>=<span class="str">"ollama"</span>; <span class="var">$env:ANTHROPIC_BASE_URL</span>=<span class="str">"http://localhost:11434/v1"</span>; claude --model qwen3-coder</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 4 -->
+    <div class="acc-item" id="s4">
+      <button class="acc-trigger" onclick="toggle(this)">
+        <span class="acc-num">04</span>
+        <span class="acc-icon">💾</span>
+        <span class="acc-title-wrap">
+          <span class="acc-title">Set Environment Variables (Permanent)</span>
+          <span class="acc-subtitle">Two methods — GUI or PowerShell command</span>
+        </span>
+        <span class="acc-chevron">⌄</span>
+      </button>
+      <div class="acc-body">
+        <div class="acc-body-inner">
+
+          <p style="font-size:14px; color:var(--text-muted); margin-bottom:16px;">Choose one method. Both do the same thing — save variables so they persist after restarting.</p>
+
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin-bottom:10px;">Method A — Windows GUI</div>
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">1</div>
+              <div class="step-content">
+                <div class="step-title">Open Environment Variables</div>
+                <div class="step-desc">Press <span class="inline-code">Win + S</span> → search <strong>"Environment Variables"</strong> → click <strong>"Edit the system environment variables"</strong></div>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num">2</div>
+              <div class="step-content">
+                <div class="step-title">Click "Environment Variables..." button</div>
+                <div class="step-desc">It's at the bottom of the System Properties window that opens.</div>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num">3</div>
+              <div class="step-content">
+                <div class="step-title">Add 3 new User Variables</div>
+                <div class="step-desc">Under the top section (User variables), click <strong>New</strong> for each row below:</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Variable Name</th><th>Variable Value</th></tr></thead>
+              <tbody>
+                <tr><td>ANTHROPIC_AUTH_TOKEN</td><td>ollama</td></tr>
+                <tr><td>ANTHROPIC_API_KEY</td><td>ollama</td></tr>
+                <tr><td>ANTHROPIC_BASE_URL</td><td>http://localhost:11434</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">4</div>
+              <div class="step-content">
+                <div class="step-title">Click OK → OK → OK</div>
+                <div class="step-desc">Then <strong>restart PowerShell and Claude Code</strong> for changes to take effect.</div>
+              </div>
+            </div>
+          </div>
+
+          <hr class="divider" style="margin: 20px 0;">
+
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin-bottom:10px;">Method B — PowerShell (Run as Administrator)</div>
+
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell — Run as Administrator</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre>[System.Environment]::SetEnvironmentVariable(<span class="str">"ANTHROPIC_AUTH_TOKEN"</span>, <span class="str">"ollama"</span>, <span class="str">"User"</span>)
+[System.Environment]::SetEnvironmentVariable(<span class="str">"ANTHROPIC_API_KEY"</span>, <span class="str">"ollama"</span>, <span class="str">"User"</span>)
+[System.Environment]::SetEnvironmentVariable(<span class="str">"ANTHROPIC_BASE_URL"</span>, <span class="str">"http://localhost:11434"</span>, <span class="str">"User"</span>)</pre>
+          </div>
+
+          <div style="font-size:13px; font-weight:700; color:var(--text-muted); margin: 16px 0 8px;">Verify it worked — in a NEW PowerShell window:</div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre>echo <span class="var">$env:ANTHROPIC_BASE_URL</span>
+<span class="comment"># Expected output: http://localhost:11434</span></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 5 -->
+    <div class="acc-item" id="s5">
+      <button class="acc-trigger" onclick="toggle(this)">
+        <span class="acc-num">05</span>
+        <span class="acc-icon">🚀</span>
+        <span class="acc-title-wrap">
+          <span class="acc-title">Launch Claude Code with a Local Model</span>
+          <span class="acc-subtitle">Start coding with Qwen locally</span>
+        </span>
+        <span class="acc-chevron">⌄</span>
+      </button>
+      <div class="acc-body">
+        <div class="acc-body-inner">
+          <p style="font-size:14px; color:var(--text-muted); margin-bottom:14px;">After setting the environment variables permanently, simply run:</p>
+
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell — Best for coding tasks</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre>claude --model qwen3-coder</pre>
+          </div>
+
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell — Alternative models</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre>claude --model qwen2.5-coder   <span class="comment"># faster, lighter</span>
+claude --model qwen3           <span class="comment"># general purpose</span></pre>
+          </div>
+
+          <div class="callout tip">
+            <span class="callout-icon">🎯</span>
+            <span><strong>Recommendation:</strong> Start with <code class="inline-code">qwen3-coder</code> — it's specifically trained for multi-step coding workflows and agentic tasks.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 6 -->
+    <div class="acc-item" id="s6">
+      <button class="acc-trigger" onclick="toggle(this)">
+        <span class="acc-num">06</span>
+        <span class="acc-icon">🔧</span>
+        <span class="acc-title-wrap">
+          <span class="acc-title">Troubleshooting Common Errors</span>
+          <span class="acc-subtitle">Fixes for the most frequent issues</span>
+        </span>
+        <span class="acc-chevron">⌄</span>
+      </button>
+      <div class="acc-body">
+        <div class="acc-body-inner">
+
+          <div style="display:flex; flex-direction:column; gap:18px;">
+
+            <div>
+              <div class="callout error">
+                <span class="callout-icon">❌</span>
+                <span><strong>Error:</strong> "bind: Only one usage of each socket address"</span>
+              </div>
+              <ul class="bullet-list">
+                <li><strong>Cause:</strong> <span>Ollama is already running — this is normal</span></li>
+                <li><strong>Fix:</strong> <span>Do nothing. Open browser at <code class="inline-code">http://localhost:11434</code> to confirm it's active, then continue</span></li>
+              </ul>
+            </div>
+
+            <hr class="divider">
+
+            <div>
+              <div class="callout error">
+                <span class="callout-icon">❌</span>
+                <span><strong>Error:</strong> "Credit balance too low. Add funds..."</span>
+              </div>
+              <ul class="bullet-list">
+                <li><strong>Cause:</strong> <span>Claude Code is still connecting to Anthropic cloud, not local Ollama</span></li>
+                <li><strong>Fix 1:</strong> <span>Make sure environment variables are set in the current PowerShell session</span></li>
+                <li><strong>Fix 2:</strong> <span>Try adding <code class="inline-code">/v1</code> to the base URL: <code class="inline-code">http://localhost:11434/v1</code></span></li>
+                <li><strong>Fix 3:</strong> <span>Use the all-in-one command from Section 03 which sets everything in one line</span></li>
+              </ul>
+            </div>
+
+            <hr class="divider">
+
+            <div>
+              <div class="callout error">
+                <span class="callout-icon">❌</span>
+                <span><strong>Error:</strong> "model requires more system memory than is available"</span>
+              </div>
+              <ul class="bullet-list">
+                <li><strong>Cause:</strong> <span>Your RAM is insufficient for the selected model size</span></li>
+                <li><strong>Fix:</strong> <span>Switch to a smaller model. Use <code class="inline-code">qwen2.5-coder:7b</code> which needs ~8 GB RAM</span></li>
+              </ul>
+            </div>
+
+            <hr class="divider">
+
+            <div>
+              <div class="callout warn">
+                <span class="callout-icon">⚠️</span>
+                <span><strong>Issue:</strong> Environment variables not persisting after restart</span>
+              </div>
+              <ul class="bullet-list">
+                <li>Run <code class="inline-code">echo $env:ANTHROPIC_BASE_URL</code> in a new PowerShell window</li>
+                <li>If empty, redo the permanent setup from Section 04</li>
+                <li>Make sure you used <code class="inline-code">"User"</code> (not <code class="inline-code">"Machine"</code>) scope — Machine requires admin rights</li>
+              </ul>
+            </div>
+
+            <hr class="divider">
+
+            <div>
+              <div style="font-size:13px; font-weight:700; color:var(--text-muted); margin-bottom:10px;">Quick test — confirm Ollama API is responding:</div>
+              <div class="code-block">
+                <div class="code-header"><span class="code-lang">PowerShell</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+                <pre>Invoke-RestMethod -Uri <span class="str">"http://localhost:11434/api/tags"</span>
+<span class="comment"># Should list your models: qwen3-coder, qwen3, qwen2.5-coder</span></pre>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 7 -->
+    <div class="acc-item" id="s7">
+      <button class="acc-trigger" onclick="toggle(this)">
+        <span class="acc-num">07</span>
+        <span class="acc-icon">📊</span>
+        <span class="acc-title-wrap">
+          <span class="acc-title">Model Recommendations & Limitations</span>
+          <span class="acc-subtitle">What works locally vs what needs the cloud</span>
+        </span>
+        <span class="acc-chevron">⌄</span>
+      </button>
+      <div class="acc-body">
+        <div class="acc-body-inner">
+
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin-bottom:12px;">Your Downloaded Models</div>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Model</th><th>Best For</th><th>RAM Needed</th></tr></thead>
+              <tbody>
+                <tr><td>qwen3-coder</td><td>Multi-step coding workflows, agentic tasks</td><td>16–32 GB</td></tr>
+                <tr><td>qwen2.5-coder</td><td>Code completion, refactoring, fast responses (~76% HumanEval)</td><td>8–16 GB</td></tr>
+                <tr><td>qwen3</td><td>General Q&A, explanations, non-code tasks</td><td>16 GB+</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin: 20px 0 12px;">What Works Locally vs Cloud</div>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Feature</th><th>Local (Ollama)</th><th>Cloud (Anthropic)</th></tr></thead>
+              <tbody>
+                <tr><td>Chat & code Q&A</td><td><span class="pill ok">✓ Works</span></td><td><span class="pill ok">✓ Works</span></td></tr>
+                <tr><td>Code suggestions</td><td><span class="pill ok">✓ Works</span></td><td><span class="pill ok">✓ Works</span></td></tr>
+                <tr><td>Refactoring & debugging</td><td><span class="pill ok">✓ Works</span></td><td><span class="pill ok">✓ Works</span></td></tr>
+                <tr><td>File read/write tools</td><td><span class="pill no">✗ Limited</span></td><td><span class="pill ok">✓ Works</span></td></tr>
+                <tr><td>Agentic multi-step tasks</td><td><span class="pill no">✗ Limited</span></td><td><span class="pill ok">✓ Works</span></td></tr>
+                <tr><td>Project-wide scanning</td><td><span class="pill no">✗ Limited</span></td><td><span class="pill ok">✓ Works</span></td></tr>
+                <tr><td>Cost</td><td><span class="pill ok">Free</span></td><td><span class="pill no">Paid (API credits)</span></td></tr>
+                <tr><td>Privacy / offline</td><td><span class="pill ok">✓ Fully local</span></td><td><span class="pill no">Sends data to cloud</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="callout info">
+            <span class="callout-icon">💡</span>
+            <span><strong>Best strategy:</strong> Use local models for free everyday coding help. Switch to Anthropic cloud API when you need full agentic features like file editing and multi-step project tasks.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 8 -->
+    <div class="acc-item" id="s8">
+      <button class="acc-trigger" onclick="toggle(this)">
+        <span class="acc-num">08</span>
+        <span class="acc-icon">☁️</span>
+        <span class="acc-title-wrap">
+          <span class="acc-title">Switch Back to Anthropic Cloud</span>
+          <span class="acc-subtitle">When you need full agentic capabilities</span>
+        </span>
+        <span class="acc-chevron">⌄</span>
+      </button>
+      <div class="acc-body">
+        <div class="acc-body-inner">
+          <p style="font-size:14px; color:var(--text-muted); margin-bottom:14px;">To temporarily switch back to Anthropic's API in your current PowerShell session:</p>
+
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell — Temporary switch (current session only)</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre>Remove-Item Env:ANTHROPIC_BASE_URL
+Remove-Item Env:ANTHROPIC_AUTH_TOKEN
+<span class="comment"># Then set your real Anthropic API key:</span>
+<span class="var">$env:ANTHROPIC_API_KEY</span> = <span class="str">"your-real-api-key-here"</span>
+claude</pre>
+          </div>
+
+          <div class="callout warn">
+            <span class="callout-icon">⚠️</span>
+            <span>If you made the variables <strong>permanent</strong> via System Settings, you'll need to go back to <strong>Environment Variables</strong> in Windows and delete or update them to switch back permanently.</span>
+          </div>
+
+          <div class="callout tip">
+            <span class="callout-icon">💡</span>
+            <span><strong>Tip:</strong> Consider keeping the permanent variables as Ollama/local. When you want cloud, use the temporary <code class="inline-code">Remove-Item</code> method above — it only affects that PowerShell window.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 9 -->
+    <div class="acc-item" id="s9">
+      <button class="acc-trigger" onclick="toggle(this)">
+        <span class="acc-num">09</span>
+        <span class="acc-icon">💥</span>
+        <span class="acc-title-wrap">
+          <span class="acc-title">Fix: claude.exe "Not a Valid Application" Error</span>
+          <span class="acc-subtitle">Corrupted or incompatible binary after update — full reinstall needed</span>
+        </span>
+        <span class="acc-chevron">⌄</span>
+      </button>
+      <div class="acc-body">
+        <div class="acc-body-inner">
+
+          <div class="callout error">
+            <span class="callout-icon">❌</span>
+            <span><strong>Error:</strong> "Program 'claude.exe' failed to run: The specified executable is not a valid application for this OS platform."</span>
+          </div>
+
+          <ul class="bullet-list" style="margin-bottom:16px;">
+            <li><strong>Cause:</strong> <span>After running <code class="inline-code">claude update</code>, the .exe binary gets replaced with a corrupted or incompatible file — the npm-installed version on Windows is less stable than the native installer</span></li>
+            <li><strong>Result:</strong> <span>The CLI completely stops working, and even <code class="inline-code">claude update</code> itself fails after that</span></li>
+          </ul>
+
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin-bottom:12px;">Fix — Full Reinstall (Native Installer)</div>
+
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">1</div>
+              <div class="step-content">
+                <div class="step-title">Uninstall the broken npm version</div>
+                <div class="step-desc">Run in PowerShell as Administrator:</div>
+              </div>
+            </div>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell — Administrator</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre>npm uninstall -g @anthropic-ai/claude-code</pre>
+          </div>
+
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">2</div>
+              <div class="step-content">
+                <div class="step-title">Reinstall using the official Windows native installer</div>
+                <div class="step-desc">This is the most reliable method — avoids the npm binary issue entirely:</div>
+              </div>
+            </div>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell — Administrator</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre>irm https://claude.ai/install.ps1 | iex</pre>
+          </div>
+
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">3</div>
+              <div class="step-content">
+                <div class="step-title">Add install path to PATH (if needed)</div>
+                <div class="step-desc">Run both to be safe:</div>
+              </div>
+            </div>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre>[System.Environment]::SetEnvironmentVariable(<span class="str">"PATH"</span>, <span class="var">$env:PATH</span> + <span class="str">";$env:USERPROFILE\.local\bin"</span>, <span class="str">"User"</span>)</pre>
+          </div>
+
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">4</div>
+              <div class="step-content">
+                <div class="step-title">Open a new PowerShell window and test</div>
+              </div>
+            </div>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre>claude --version</pre>
+          </div>
+
+          <div class="callout tip">
+            <span class="callout-icon">💡</span>
+            <span><strong>Going forward:</strong> If you have both an npm and a native install, always remove the npm version and keep only the native one. The native installer handles Windows binary compatibility correctly.</span>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 10 -->
+    <div class="acc-item" id="s10">
+      <button class="acc-trigger" onclick="toggle(this)">
+        <span class="acc-num">10</span>
+        <span class="acc-icon">🛤️</span>
+        <span class="acc-title-wrap">
+          <span class="acc-title">Fix: "claude" Not Recognized After Install (PATH Issue)</span>
+          <span class="acc-subtitle">Installation succeeds but Windows can't find the command</span>
+        </span>
+        <span class="acc-chevron">⌄</span>
+      </button>
+      <div class="acc-body">
+        <div class="acc-body-inner">
+
+          <div class="callout error">
+            <span class="callout-icon">❌</span>
+            <span><strong>Error:</strong> "The term 'claude' is not recognized as the name of a cmdlet, function, script file, or operable program."</span>
+          </div>
+
+          <ul class="bullet-list" style="margin-bottom:16px;">
+            <li><strong>Cause:</strong> <span>Claude Code installed successfully but the install folder is not in your Windows PATH — so PowerShell doesn't know where to find it</span></li>
+            <li><strong>Note:</strong> <span>The installer showing "Installation complete!" doesn't mean the PATH was updated automatically</span></li>
+          </ul>
+
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin-bottom:12px;">Fix — Add Claude to PATH</div>
+
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">1</div>
+              <div class="step-content">
+                <div class="step-title">Find where claude.exe was installed</div>
+                <div class="step-desc">Run this to locate the exact path:</div>
+              </div>
+            </div>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre>Get-ChildItem -Path <span class="str">"$env:USERPROFILE"</span> -Recurse -Filter <span class="str">"claude.exe"</span> -ErrorAction SilentlyContinue | Select-Object FullName</pre>
+          </div>
+
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">2</div>
+              <div class="step-content">
+                <div class="step-title">Add the install folder to PATH permanently</div>
+                <div class="step-desc">The native installer typically places claude in <code class="inline-code">~\.local\bin</code>:</div>
+              </div>
+            </div>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre>[System.Environment]::SetEnvironmentVariable(<span class="str">"PATH"</span>, <span class="var">$env:PATH</span> + <span class="str">";$env:USERPROFILE\.local\bin"</span>, <span class="str">"User"</span>)</pre>
+          </div>
+
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">3</div>
+              <div class="step-content">
+                <div class="step-title">Reload PATH without restarting PowerShell</div>
+                <div class="step-desc">This applies the change to your current session immediately:</div>
+              </div>
+            </div>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre><span class="var">$env:PATH</span> = [System.Environment]::GetEnvironmentVariable(<span class="str">"PATH"</span>, <span class="str">"User"</span>) + <span class="str">";"</span> + [System.Environment]::GetEnvironmentVariable(<span class="str">"PATH"</span>, <span class="str">"Machine"</span>)</pre>
+          </div>
+
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">4</div>
+              <div class="step-content">
+                <div class="step-title">Test — should now work without restarting</div>
+              </div>
+            </div>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre>claude --version</pre>
+          </div>
+
+          <div class="callout warn">
+            <span class="callout-icon">⚠️</span>
+            <span>If Step 1 shows a <strong>different path</strong> than <code class="inline-code">~\.local\bin</code>, use that exact folder in Step 2 instead. For example: <code class="inline-code">";C:\Users\Administrator\AppData\Roaming\npm"</code></span>
+          </div>
+
+          <div class="callout info">
+            <span class="callout-icon">ℹ️</span>
+            <span>After doing Step 3, you don't need to open a new PowerShell window — the PATH reload takes effect immediately in the current session.</span>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+
+    <!-- SECTION 11 -->
+    <div class="acc-item" id="s11">
+      <button class="acc-trigger" onclick="toggle(this)">
+        <span class="acc-num">11</span>
+        <span class="acc-icon">&#9889;</span>
+        <span class="acc-title-wrap">
+          <span class="acc-title">Fix: Auth Conflict Warning (Token + API Key Both Set)</span>
+          <span class="acc-subtitle">Claude Code launches but shows a red conflict warning</span>
+        </span>
+        <span class="acc-chevron">&#8964;</span>
+      </button>
+      <div class="acc-body">
+        <div class="acc-body-inner">
+          <div class="callout error">
+            <span class="callout-icon">&#10060;</span>
+            <span><strong>Warning:</strong> "!!Auth conflict: Both a token (ANTHROPIC_AUTH_TOKEN) and an API key (/login managed key) are set. This may lead to unexpected behavior."</span>
+          </div>
+          <p style="font-size:14px; color:var(--text-muted); margin: 12px 0;">This happens because <code class="inline-code">ANTHROPIC_AUTH_TOKEN=ollama</code> was set earlier AND you previously logged in with <code class="inline-code">/login</code>. Claude Code sees two auth sources and conflicts.</p>
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin-bottom:10px;">Choose Your Fix</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Goal</th><th>Action</th></tr></thead>
+              <tbody>
+                <tr><td>Use local Ollama models (free)</td><td>Unset ANTHROPIC_AUTH_TOKEN &mdash; steps below</td></tr>
+                <tr><td>Use Anthropic cloud (Opus/Sonnet)</td><td>Run <code class="inline-code">claude /logout</code> to clear login session</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin: 18px 0 10px;">Fix: Remove the Conflicting Token</div>
+          <div class="steps">
+            <div class="step"><div class="step-num">1</div><div class="step-content"><div class="step-title">Remove ANTHROPIC_AUTH_TOKEN permanently</div></div></div>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre>[System.Environment]::SetEnvironmentVariable(<span class="str">"ANTHROPIC_AUTH_TOKEN"</span>, <span class="var">$null</span>, <span class="str">"User"</span>)</pre>
+          </div>
+          <div class="steps">
+            <div class="step"><div class="step-num">2</div><div class="step-content"><div class="step-title">Clear it from the current session too</div></div></div>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre><span class="var">$env:ANTHROPIC_AUTH_TOKEN</span> = <span class="var">$null</span></pre>
+          </div>
+          <div class="steps">
+            <div class="step"><div class="step-num">3</div><div class="step-content"><div class="step-title">Launch again &mdash; no more conflict warning</div></div></div>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre>claude --model qwen3-coder</pre>
+          </div>
+          <div class="callout tip">
+            <span class="callout-icon">&#9989;</span>
+            <span><strong>Success:</strong> Claude Code opens showing <code class="inline-code">qwen3-coder</code> bottom-left with no red warning. <code class="inline-code">ANTHROPIC_API_KEY=ollama</code> alone is sufficient for local models.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 12 -->
+    <div class="acc-item" id="s12">
+      <button class="acc-trigger" onclick="toggle(this)">
+        <span class="acc-num">12</span>
+        <span class="acc-icon">&#127881;</span>
+        <span class="acc-title-wrap">
+          <span class="acc-title">You're In! How to Chat &amp; Write Code</span>
+          <span class="acc-subtitle">Where to type and how the interface works</span>
+        </span>
+        <span class="acc-chevron">&#8964;</span>
+      </button>
+      <div class="acc-body">
+        <div class="acc-body-inner">
+          <div class="callout tip">
+            <span class="callout-icon">&#128994;</span>
+            <span><strong>You'll know it worked</strong> when the bottom-left shows <code class="inline-code">qwen3-coder</code> instead of <code class="inline-code">Opus 4.7</code> &mdash; that is your free local model running.</span>
+          </div>
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin: 18px 0 10px;">Where to Type</div>
+          <p style="font-size:14px; color:var(--text-muted); margin-bottom:12px;">Type directly in the <strong>prompt bar at the bottom</strong> of the Claude Code terminal &mdash; the line that reads:</p>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">Claude Code Prompt Bar</span></div>
+            <pre><span class="comment">&gt; Try "edit &lt;filepath&gt; to..."</span></pre>
+          </div>
+          <p style="font-size:14px; color:var(--text-muted); margin: 12px 0;">Click it, type your message, press <strong>Enter</strong>. The model replies right there in the terminal. No separate window or editor needed &mdash; it is like a chat interface inside your terminal.</p>
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin: 18px 0 10px;">Working with Project Files</div>
+          <p style="font-size:14px; color:var(--text-muted); margin-bottom:10px;">Navigate to your project folder <strong>before</strong> launching &mdash; Claude Code can see all files in the folder you launched from:</p>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">PowerShell</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre>cd C:\Users\Administrator\MyProject
+claude --model qwen3-coder</pre>
+          </div>
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin: 18px 0 10px;">Essential Slash Commands</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Command</th><th>What It Does</th></tr></thead>
+              <tbody>
+                <tr><td>/init</td><td>Creates CLAUDE.md &mdash; model reads this every session as project context</td></tr>
+                <tr><td>/help</td><td>List all available slash commands</td></tr>
+                <tr><td>/clear</td><td>Clear conversation history (frees up context window)</td></tr>
+                <tr><td>/model</td><td>Switch to a different model mid-session without restarting</td></tr>
+                <tr><td>/usage</td><td>See per-category breakdown of token usage</td></tr>
+                <tr><td>/diff</td><td>View file changes, scrollable with keyboard arrows</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin: 18px 0 10px;">Keyboard Shortcuts</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
+              <tbody>
+                <tr><td>?</td><td>Show all shortcuts</td></tr>
+                <tr><td>Enter</td><td>Send your message</td></tr>
+                <tr><td>Ctrl + C</td><td>Cancel current response</td></tr>
+                <tr><td>Ctrl + D</td><td>Exit Claude Code</td></tr>
+                <tr><td>Arrow Up</td><td>Recall previous prompt</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 13 -->
+    <div class="acc-item" id="s13">
+      <button class="acc-trigger" onclick="toggle(this)">
+        <span class="acc-num">13</span>
+        <span class="acc-icon">&#128161;</span>
+        <span class="acc-title-wrap">
+          <span class="acc-title">Tips, Prompts &amp; Best Practices for Local Models</span>
+          <span class="acc-subtitle">Get the most out of qwen3-coder and other Ollama models</span>
+        </span>
+        <span class="acc-chevron">&#8964;</span>
+      </button>
+      <div class="acc-body">
+        <div class="acc-body-inner">
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin-bottom:12px;">What Local Models Do Well</div>
+          <ul class="bullet-list" style="margin-bottom:18px;">
+            <li>Writing functions, classes, and scripts from scratch</li>
+            <li>Explaining existing code in plain language</li>
+            <li>Finding and fixing bugs in pasted code</li>
+            <li>Refactoring and cleaning up messy code</li>
+            <li>Converting code between languages (Python to JavaScript, etc.)</li>
+            <li>Writing regex, SQL queries, and shell one-liners</li>
+            <li>Answering general coding Q&amp;A and concepts</li>
+          </ul>
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin-bottom:12px;">Example Prompts to Try Right Now</div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">General Coding Prompts</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre><span class="comment"># Write new code</span>
+write a python function to read a CSV and print each row
+
+<span class="comment"># Explain code (paste yours after the colon)</span>
+explain this code: [paste your code here]
+
+<span class="comment"># Debug</span>
+find the bug in this function: [paste code]
+
+<span class="comment"># Refactor</span>
+refactor this to be cleaner and more readable: [paste code]
+
+<span class="comment"># Convert language</span>
+convert this Python script to JavaScript: [paste code]
+
+<span class="comment"># Write tests</span>
+write unit tests for this function: [paste code]</pre>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span class="code-lang">Project-Specific (after running /init)</span><button class="copy-btn" onclick="copyCode(this)">copy</button></div>
+            <pre><span class="comment"># Reference files in your project folder</span>
+explain the code in main.py
+find bugs in app.js
+add error handling to utils.py
+write unit tests for the functions in helpers.py</pre>
+          </div>
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin: 18px 0 12px;">Tips for Better Responses</div>
+          <ul class="bullet-list" style="margin-bottom:18px;">
+            <li><strong>Be specific</strong> &mdash; <span>"sort a list of dicts by the age key" beats "sort this"</span></li>
+            <li><strong>Paste code directly</strong> &mdash; <span>local models have limited file access so paste code into the prompt</span></li>
+            <li><strong>Use /clear between unrelated tasks</strong> &mdash; <span>local models have smaller context windows; clearing keeps responses sharp</span></li>
+            <li><strong>Specify the language</strong> &mdash; <span>"in Python" or "in JavaScript" helps the model pick the right syntax</span></li>
+            <li><strong>Ask for step-by-step</strong> &mdash; <span>add "explain step by step" when you want to understand the logic</span></li>
+            <li><strong>Run /init once per project</strong> &mdash; <span>put your tech stack and coding style in CLAUDE.md for persistent context</span></li>
+          </ul>
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin-bottom:12px;">Switching Models Based on Task</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Task</th><th>Best Local Model</th><th>Why</th></tr></thead>
+              <tbody>
+                <tr><td>Complex multi-file coding</td><td>qwen3-coder</td><td>Trained for agentic multi-step workflows</td></tr>
+                <tr><td>Quick snippets / fast replies</td><td>qwen2.5-coder</td><td>Lighter, faster, ~76% HumanEval score</td></tr>
+                <tr><td>General Q&amp;A / non-code questions</td><td>qwen3</td><td>General purpose, balanced responses</td></tr>
+                <tr><td>File editing &amp; project agents</td><td>Anthropic cloud</td><td>Full tool access required &mdash; switch back temporarily</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">
+            <span class="callout-icon">&#128260;</span>
+            <span>Switch models mid-session anytime with <code class="inline-code">/model</code> &mdash; no need to restart Claude Code.</span>
+          </div>
+          <div style="font-size:13px; font-weight:700; color:var(--accent); font-family:var(--mono); letter-spacing:1px; text-transform:uppercase; margin: 18px 0 12px;">Recommended Daily Workflow</div>
+          <div class="steps">
+            <div class="step"><div class="step-num">1</div><div class="step-content"><div class="step-title">Navigate to your project first</div><div class="step-desc"><code class="inline-code">cd C:\path\to\your\project</code></div></div></div>
+            <div class="step"><div class="step-num">2</div><div class="step-content"><div class="step-title">Launch with your preferred model</div><div class="step-desc"><code class="inline-code">claude --model qwen3-coder</code></div></div></div>
+            <div class="step"><div class="step-num">3</div><div class="step-content"><div class="step-title">Run /init once per project</div><div class="step-desc">Describe your tech stack and coding style in the generated CLAUDE.md</div></div></div>
+            <div class="step"><div class="step-num">4</div><div class="step-content"><div class="step-title">Type in the prompt bar and hit Enter</div><div class="step-desc">Use /clear between unrelated tasks to keep the context window fresh</div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end accordion -->
+
+  <footer>
+    <p>Generated from setup conversation &bull; 13 sections &bull; Ollama + Claude Code on Windows &bull; <a href="https://ollama.com" target="_blank">ollama.com</a> &middot; <a href="https://docs.claude.ai" target="_blank">docs.claude.ai</a></p>
+  </footer>
+
+</div><!-- end container -->
+
+<script>
+  function toggle(btn) {
+    const item = btn.closest('.acc-item');
+    item.classList.toggle('open');
+  }
+
+  function copyCode(btn) {
+    const pre = btn.closest('.code-block').querySelector('pre');
+    const text = pre.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'copied!';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'copy'; btn.classList.remove('copied'); }, 2000);
+    });
+  }
+
+  // Smooth scroll for TOC links
+  document.querySelectorAll('.toc a').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      const id = a.getAttribute('href').slice(1);
+      const target = document.getElementById(id);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // Open the accordion
+        const item = target.classList.contains('acc-item') ? target : target.querySelector('.acc-item');
+        if (item && !item.classList.contains('open')) item.classList.add('open');
+      }
+    });
+  });
+</script>
+</body>
+</html>
